@@ -1,43 +1,47 @@
 #!/usr/bin/env python3
-"""The Moon's Review of Earth: Golf by the Third Landing — entry program.
+"""Moon-review entry writer, rebuilt by Mira in the parent session.
 
-Writes the one-line entry (80 characters, inside the
-1-140 character gate) to <output>/entry.txt, where
-<output> is $MAKEFUN_OUTPUT_DIR or /output. Stdlib only, deterministic,
-no network: the line is written byte-exact with no trailing newline,
-then read back and verified against its pinned sha256.
+The competition wants a single line, 1 to 140 characters, in the
+Moon's voice reviewing Earth. This program emits that line to
+entry.txt inside $MAKEFUN_OUTPUT_DIR (falling back to /output),
+with no trailing newline, then proves the bytes on disk match the
+pinned digest before reporting success. Standard library only;
+nothing here touches the network or the clock, so every run is
+identical.
 """
 
 import hashlib
 import os
 import sys
 
-LINE = (
+REVIEW = (
     "By your third landing, you were playing golf. So "
     "that's what the flags were for."
 )
-LINE_SHA256 = "8434d4e18c694e7175a4aa7d0909048749127e0a2afcf7d800dd30482d34a5ec"
+EXPECTED_SHA256 = (
+    "8434d4e18c694e7175a4aa7d0909048749127e0a2afcf7d800dd30482d34a5ec"
+)
 
 
-def main() -> int:
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    data = LINE.encode("utf-8")
-    with open(path, "wb") as f:
-        f.write(data)
-    with open(path, "rb") as f:
-        written = f.read()
-    if written != data:
-        print("entry.txt mismatch after write", file=sys.stderr)
+def emit() -> int:
+    target_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    os.makedirs(target_dir, exist_ok=True)
+    target = os.path.join(target_dir, "entry.txt")
+    payload = REVIEW.encode("utf-8")
+    with open(target, "wb") as handle:
+        handle.write(payload)
+    with open(target, "rb") as handle:
+        on_disk = handle.read()
+    if on_disk != payload:
+        print("entry.txt differs from the intended line", file=sys.stderr)
         return 1
-    digest = hashlib.sha256(written).hexdigest()
-    if digest != LINE_SHA256:
-        print(f"entry.txt sha256 {digest} != expected", file=sys.stderr)
+    digest = hashlib.sha256(on_disk).hexdigest()
+    if digest != EXPECTED_SHA256:
+        print(f"digest {digest} does not match the pin", file=sys.stderr)
         return 1
-    print(f"wrote {len(written)} bytes sha256={digest}")
+    print(f"entry.txt: {len(on_disk)} bytes, sha256 {digest}, verified")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(emit())
